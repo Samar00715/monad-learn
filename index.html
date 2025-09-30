@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Monad Meme & Quiz Hub</title>
+<style>
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    max-width: 720px;
+    margin: auto;
+    padding: 20px;
+    background: linear-gradient(135deg, #6a0dad, #8a2be2);
+    color: #eee;
+  }
+  h1, h2, h3 {
+    text-align: center;
+    font-weight: 700;
+  }
+  nav {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+  nav button {
+    background: #5e17eb;
+    border: none;
+    color: white;
+    margin: 0 10px;
+    padding: 12px 20px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 16px;
+    transition: background-color 0.3s;
+  }
+  nav button:hover {
+    background-color: #7f3fff;
+  }
+  nav button.active {
+    box-shadow: 0 0 10px #d39cff;
+  }
+  section {
+    background: #31086d;
+    border-radius: 15px;
+    padding: 20px;
+    box-shadow: 0 0 15px #7f3fff;
+  }
+  input[type="text"] {
+    width: calc(100% - 20px);
+    padding: 10px;
+    margin-bottom: 12px;
+    font-size: 16px;
+    border-radius: 10px;
+    border: none;
+  }
+  input[type="file"] {
+    margin-bottom: 12px;
+    font-size: 16px;
+    border-radius: 10px;
+  }
+  button.action {
+    background-color: #9e4bff;
+    color: white;
+    padding: 12px 25px;
+    border: none;
+    border-radius: 10px;
+    font-weight: bold;
+    font-size: 16px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+  }
+  button.action:hover {
+    background-color: #b279ff;
+  }
+  .meme {
+    border: 2px solid #6a0dad;
+    border-radius: 15px;
+    padding: 12px;
+    margin-bottom: 25px;
+    background: #5a0d9c;
+    box-shadow: 0 0 10px #b279ff99;
+  }
+  .meme img {
+    max-width: 100%;
+    border-radius: 15px;
+    margin-bottom: 12px;
+  }
+  button.vote-btn {
+    background-color: #b279ff;
+    border: none;
+    color: white;
+    padding: 6px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  button.vote-btn:hover {
+    background-color: #d3a9ff;
+  }
+  .quiz-question {
+    margin-bottom: 25px;
+    background-color: #4a1178;
+    padding: 15px;
+    border-radius: 12px;
+    box-shadow: 0 0 10px #b279ff88;
+  }
+  .quiz-question p {
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+  button.option {
+    margin: 5px 8px 5px 0;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background-color 0.3s;
+  }
+  button.option.correct {
+    background-color: #2ecc71; /* green */
+    color: white;
+  }
+  button.option.wrong {
+    background-color: #e74c3c; /* red */
+    color: white;
+  }
+  button.option:disabled {
+    cursor: not-allowed;
+    opacity: 0.8;
+  }
+  #xpDisplay {
+    font-size: 20px;
+    font-weight: 700;
+    text-align: center;
+    margin-top: 10px;
+    margin-bottom: 20px;
+  }
+  .purple-char {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 140px;
+    opacity: 0.85;
+  }
+</style>
+</head>
+<body>
+
+<h1>Monad Meme & Quiz Hub</h1>
+<nav>
+  <button id="btn-upload" class="active" onclick="switchSection('upload')">Upload Meme</button>
+  <button id="btn-gallery" onclick="switchSection('gallery')">Meme Gallery</button>
+  <button id="btn-quiz" onclick="switchSection('quiz')">Monad Quiz</button>
+</nav>
+
+<section id="upload">
+  <h2>Upload Your Meme Image</h2>
+  <input type="file" id="imageFile" accept="image/*" />
+  <input type="text" id="captionInput" placeholder="Enter Caption" />
+  <br/>
+  <button class="action" onclick="uploadMeme()">Post Meme</button>
+</section>
+
+<section id="gallery" class="hidden">
+  <h2>Monad Meme Gallery</h2>
+  <div id="memesContainer"></div>
+</section>
+
+<section id="quiz" class="hidden">
+  <h2>Monad Quiz</h2>
+  <div id="xpDisplay">XP: 0</div>
+  <div id="quizContainer"></div>
+</section>
+
+<img src="https://img.icons8.com/emoji/96/purple-heart.png" alt="Purple Character" class="purple-char" />
+
+<script>
+  // UTIL: convert File to Base64 data URL
+  function fileToDataUrl(file) {
+    return new Promise((res, rej) => {
+      const reader = new FileReader();
+      reader.onload = e => res(e.target.result);
+      reader.onerror = err => rej(err);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Meme data array
+  let memes = [
+    { url: "https://i.imgflip.com/265k.jpg", caption: "Monad Rocks!", votes: 2 },
+    { url: "https://i.imgflip.com/1bij.jpg", caption: "Gas Fees be like...", votes: 4 }
+  ];
+
+  // Quiz questions (20 sample questions)
+  const quizQuestions = [
+    { question: "What is Monad?", options: ["A Layer 1 blockchain", "A meme coin", "A DeFi protocol", "A crypto exchange"], answer: 0 },
+    { question: "Monad supports which virtual machine?", options: ["EVM", "Bitcoin VM", "Solana VM", "Cardano VM"], answer: 0 },
+    { question: "Approximate TPS of Monad?", options: ["100", "10,000", "1,000,000", "500"], answer: 1 },
+    { question: "Monad aims to be?", options: ["Slow and secure", "Fast and insecure", "Fast and secure", "Centralized"], answer: 2 },
+    { question: "Which consensus algorithm Monad uses?", options: ["PoW", "PoS", "BFT variant", "DPoS"], answer: 2 },
+    { question: "Is Monad fully EVM-compatible?", options: ["Yes", "No", "Partially", "Not sure"], answer: 0 },
+    { question: "Can you deploy Ethereum contracts on Monad?", options: ["Yes", "No", "Only some", "Depends on contract"], answer: 0 },
+    { question: "Monad's main network type?", options: ["Testnet", "Mainnet", "Private network", "Sidechain"], answer: 1 },
+    { question: "Who is founder of Monad?", options: ["Vitalik", "Keone Hon", "Satoshi", "Elon Musk"], answer: 1 },
+    { question: "Monad's block time approx?", options: ["0.5 sec", "10 sec", "1 min", "5 min"], answer: 0 },
+    { question: "Does Monad support NFTs?", options: ["Yes", "No", "Not yet", "In testing"], answer: 0 },
+    { question: "Monad's typical gas fee?", options: ["$0.004-$0.007", "$10", "$100", "Free"], answer: 0 },
+    { question: "What does BFT stand for?", options: ["Byzantine Fault Tolerance", "Best Fast Tech", "Big Finance Tech", "Blockchain Fast Transfer"], answer: 0 },
+    { question: "Is Monad centralized?", options: ["Yes", "No", "Partially", "Only certain parts"], answer: 1 },
+    { question: "Monad supports parallel execution?", options: ["Yes", "No", "Maybe", "Soon"], answer: 0 },
+    { question: "What is total token supply of Monad?", options: ["100 billion", "1 million", "1000", "Not announced"], answer: 0 },
+    { question: "Monad official token symbol?", options: ["MON", "MONAD", "MD", "MAD"], answer: 1 },
+    { question: "Monad governance model?", options: ["DAO", "None", "Centralized", "Mixed"], answer: 0 },
+    { question: "Monad's testnet launched?", options: ["2024", "2025", "2023", "2022"], answer: 0 },
+    { question: "Is Monad layer-1 or layer-2?", options: ["Layer-1", "Layer-2", "Sidechain", "None"], answer: 0 },
+  ];
+
+  let xp = 0;
+
+  // Elements references
+  const memesContainer = document.getElementById("memesContainer");
+  const quizContainer = document.getElementById("quizContainer");
+  const xpDisplay = document.getElementById("xpDisplay");
+
+  // Switch visible section with active button styles
+  function switchSection(sec) {
+    document.getElementById("upload").classList.add("hidden");
+    document.getElementById("gallery").classList.add("hidden");
+    document.getElementById("quiz").classList.add("hidden");
+
+    document.getElementById(sec).classList.remove("hidden");
+
+    // nav button styling
+    document.querySelectorAll("nav button").forEach(btn => btn.classList.remove("active"));
+    document.getElementById("btn-upload").classList.remove("active");
+    document.getElementById("btn-gallery").classList.remove("active");
+    document.getElementById("btn-quiz").classList.remove("active");
+    if(sec==="upload") document.getElementById("btn-upload").classList.add("active");
+    else if(sec==="gallery") document.getElementById("btn-gallery").classList.add("active");
+    else if(sec==="quiz") document.getElementById("btn-quiz").classList.add("active");
+  }
+
+  async function uploadMeme() {
+    const fileInput = document.getElementById("imageFile");
+    const captionInput = document.getElementById("captionInput");
+    const file = fileInput.files[0];
+    const caption = captionInput.value.trim();
+
+    if (!file) {
+      alert("Please select an image file");
+      return;
+    }
+    if (!caption) {
+      alert("Please enter a caption");
+      return;
+    }
+
+    // Convert file to data URL
+    const dataUrl = await fileToDataUrl(file);
+
+    memes.push({ url: dataUrl, caption, votes: 0 });
+
+    captionInput.value = "";
+    fileInput.value = "";
+    switchSection("gallery");
+    renderMemes();
+  }
+
+  function renderMemes() {
+    memesContainer.innerHTML = "";
+    for(let i=memes.length-1; i>=0; i--) { // latest first
+      const meme = memes[i];
+      const memeDiv = document.createElement("div");
+      memeDiv.className = "meme";
+
+      memeDiv.innerHTML = `
+        <img src="${meme.url}" alt="meme" />
+        <p>${meme.caption}</p>
+        <button class="vote-btn" onclick="voteMeme(${i})">👍 Vote (${meme.votes})</button>
+      `;
+      memesContainer.appendChild(memeDiv);
+    }
+  }
+
+  function voteMeme(index) {
+    memes[index].votes++;
+    renderMemes();
+  }
+
+  function answerQuiz(qIndex, optionIndex) {
+    const questionDiv = document.querySelector(`#quiz-q${qIndex}`);
+    const buttons = questionDiv.querySelectorAll("button.option");
+    if(buttons[0].disabled) return; // prevent re-answer
+
+    const correct = quizQuestions[qIndex].answer;
+    if(optionIndex === correct) {
+      buttons[optionIndex].classList.add("correct");
+      xp += 10;
+    } else {
+      buttons[optionIndex].classList.add("wrong");
+      buttons[correct].classList.add("correct");
+      xp -= 10;
+    }
+    xp = Math.max(0, xp);
+    xpDisplay.textContent = "XP: " + xp;
+
+    buttons.forEach(btn => btn.disabled = true);
+  }
+
+  function renderQuiz() {
+    quizContainer.innerHTML = "";
+    quizQuestions.forEach((q, i) => {
+      const qDiv = document.createElement("div");
+      qDiv.className = "quiz-question";
+      qDiv.id = "quiz-q" + i;
+
+      let optionsHTML = "";
+      q.options.forEach((opt, idx) => {
+        optionsHTML += `<button class="option" onclick="answerQuiz(${i}, ${idx})">${opt}</button>`;
+      });
+
+      qDiv.innerHTML = `
+        <p>${i+1}. ${q.question}</p>
+        <div>${optionsHTML}</div>
+      `;
+      quizContainer.appendChild(qDiv);
+    });
+  }
+
+  // Initial render
+  renderMemes();
+  renderQuiz();
+  switchSection("upload");
+
+</script>
+
+</body>
+</html>
